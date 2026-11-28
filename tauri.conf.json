@@ -1,0 +1,42 @@
+{
+  "$schema": "https://raw.githubusercontent.com/tauri-apps/tauri/dev/crates/tauri-config-schema/schema.json",
+  "productName": "Foidy Drafter",
+  "version": "1.0.0",
+  "identifier": "com.foidy.drafter",
+  "build": {
+    "frontendDist": "ui"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Foidy Drafter",
+        "width": 1280,
+        "height": 820,
+        "minWidth": 1140,
+        "minHeight": 740,
+        "resizable": true,
+        "maximizable": true,
+        "center": true,
+        "decorations": false,
+        "transparent": false,
+        "shadow": true,
+        "visible": false,
+        "devtools": false,
+        "dragDropEnabled": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' asset: http://asset.localhost https://asset.localhost https://ddragon.leagueoflegends.com data: blob:; connect-src 'self' ipc: http://ipc.localhost https://ipc.localhost; object-src 'none'; base-uri 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "publisher": "Foidy Technologies",
+    "copyright": "Copyright © 2026 Foidy Technologies",
+    "icon": [
+      "icons/icon.ico"
+    ]
+  }
+}

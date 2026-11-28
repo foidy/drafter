@@ -1,0 +1,740 @@
+<!DOCTYPE html>
+<html lang="ru" class="dark" data-theme="monochrome" data-mode="dark" data-resolved-mode="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Foidy Drafter</title>
+  <script>
+    (function () {
+      try {
+        var m = localStorage.getItem('foidy_theme_mode') || 'dark';
+        var t = localStorage.getItem('foidy_theme_preset') || 'monochrome';
+        if (t === 'foidy') t = 'purple';
+        else if (t === 'midnight') t = 'oled';
+
+        var resolved = m;
+        if (m === 'system') {
+          resolved = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches)
+            ? 'dark'
+            : 'light';
+        } else if (m !== 'light') {
+          resolved = 'dark';
+        }
+
+        if (resolved === 'dark') {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+        document.documentElement.setAttribute('data-mode', m);
+        document.documentElement.setAttribute('data-resolved-mode', resolved);
+        document.documentElement.setAttribute('data-theme', t);
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="themes.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="locales.js"></script>
+  <script src="i18n-manager.js"></script>
+  <script src="theme-manager.js"></script>
+</head>
+<body oncontextmenu="return false;">
+  <header id="app-titlebar" class="app-titlebar" data-tauri-drag-region>
+    <div class="titlebar-brand" data-tauri-drag-region>
+      <img src="assets/icon.ico" class="titlebar-icon" alt="" data-tauri-drag-region />
+      <span class="titlebar-title" data-tauri-drag-region>Foidy Drafter</span>
+      <span class="titlebar-version-tag" data-tauri-drag-region>v1.0.0</span>
+    </div>
+
+    <div class="titlebar-drag-spacer" data-tauri-drag-region></div>
+
+    <div class="titlebar-center-controls no-drag">
+      <div class="rank-segmented" role="group" aria-label="Rank filter">
+        <button id="btn-rank-gold" class="rank-seg-btn" data-rank="gold_plus" data-i18n-tooltip="titlebar.rankGoldTooltip">Gold+</button>
+        <button id="btn-rank-emerald" class="rank-seg-btn active" data-rank="emerald_plus" data-i18n-tooltip="titlebar.rankEmeraldTooltip">Emerald+</button>
+        <button id="btn-rank-master" class="rank-seg-btn" data-rank="master_plus" data-i18n-tooltip="titlebar.rankMasterTooltip">Master+</button>
+      </div>
+      <div class="rank-segmented" role="group" aria-label="Draft mode">
+        <button id="btn-mode-standard" type="button" class="rank-seg-btn active" data-draft-mode="standard" data-i18n-tooltip="fearless.standardTooltip" data-i18n="fearless.standardLabel">Обычный</button>
+        <button id="btn-mode-fearless" type="button" class="rank-seg-btn" data-draft-mode="fearless" data-i18n-tooltip="fearless.toggleTooltip">
+          <span data-i18n="fearless.pillLabel">Fearless</span>
+          <span id="fearless-pill-count" class="fearless-pill-count hidden">0</span>
+        </button>
+      </div>
+      <span id="patch-badge" class="patch-pill">—</span>
+    </div>
+
+    <div class="titlebar-drag-spacer" data-tauri-drag-region></div>
+
+    <div class="titlebar-actions no-drag">
+      <button id="btn-undo" class="titlebar-icon-btn" disabled data-i18n-tooltip="titlebar.undo" data-tooltip-hotkey="Ctrl + Z" data-i18n-aria="titlebar.undo">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 7v6h6"></path>
+          <path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"></path>
+        </svg>
+      </button>
+      <button id="btn-swap-sides" class="titlebar-icon-btn" data-i18n-tooltip="titlebar.swap" data-i18n-aria="titlebar.swap">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 3 4 7l4 4"></path>
+          <path d="M4 7h16"></path>
+          <path d="m16 21 4-4-4-4"></path>
+          <path d="M20 17H4"></path>
+        </svg>
+      </button>
+      <button id="btn-reset-draft" class="titlebar-icon-btn" data-i18n-tooltip="titlebar.reset" data-i18n-aria="titlebar.reset">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 6h18"></path>
+          <path d="M8 6V4h8v2"></path>
+          <path d="M19 6l-1 14H6L5 6"></path>
+        </svg>
+      </button>
+      <button id="btn-settings" class="titlebar-icon-btn" data-i18n-tooltip="titlebar.settings" data-i18n-aria="titlebar.settings">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z" />
+          <circle cx="12" cy="12" r="3" />
+        </svg>
+      </button>
+    </div>
+
+    <div class="titlebar-separator"></div>
+
+    <div class="window-controls no-drag">
+      <button id="btn-win-min" class="win-btn win-btn-minimize" data-i18n-tooltip="titlebar.minimize" data-i18n-aria="titlebar.minimize">
+        <svg width="10" height="10" viewBox="0 0 10 10"><path d="M0.5,5.5 L9.5,5.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
+      </button>
+      <button id="btn-win-max" class="win-btn win-btn-maximize" data-i18n-tooltip="titlebar.maximize" data-i18n-aria="titlebar.maximize">
+        <svg class="icon-maximize" width="10" height="10" viewBox="0 0 10 10">
+          <rect x="1" y="1" width="8" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.2" />
+        </svg>
+        <svg class="icon-restore hidden" width="10" height="10" viewBox="0 0 10 10">
+          <path d="M3,2 L3,1 C3,0.5 3.5,0.5 4,0.5 L9,0.5 C9.5,0.5 9.5,0.5 9.5,1 L9.5,6 C9.5,6.5 9.5,6.5 9,6.5 L8,6.5" fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round" />
+          <rect x="0.5" y="3" width="6.5" height="6.5" rx="1" fill="none" stroke="currentColor" stroke-width="1.1" />
+        </svg>
+      </button>
+      <button id="btn-win-close" class="win-btn win-btn-close" data-i18n-tooltip="titlebar.close" data-i18n-aria="titlebar.close">
+        <svg width="10" height="10" viewBox="0 0 10 10"><path d="M1.2,1.2 L8.8,8.8 M8.8,1.2 L1.2,8.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
+      </button>
+    </div>
+  </header>
+
+  <section id="startup-loader" class="startup-loader">
+    <div class="loader-card">
+      <button id="btn-close-loader" type="button" class="btn-close-overlay loader-close-btn hidden" data-i18n-tooltip="titlebar.close" data-tooltip-hotkey="Esc" data-i18n-aria="titlebar.close">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+      </button>
+      <div class="loader-emblem">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <ellipse cx="12" cy="5" rx="9" ry="3"></ellipse>
+          <path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"></path>
+          <path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"></path>
+        </svg>
+      </div>
+      <h1 id="loader-title" class="loader-title" data-i18n="app.loadingTitle">Загрузка базы статистики</h1>
+      <p id="loader-subtitle" class="loader-subtitle" data-i18n="app.loadingSubtitle">Синхронизация актуального снапшота Gold+, Emerald+ и Master+ с локальным кэшем</p>
+
+      <div id="loader-progress-wrap" class="loader-progress-wrap">
+        <div class="loader-bar-track">
+          <div id="loader-bar-fill" class="loader-bar-fill" style="width: 4%;"></div>
+        </div>
+        <div class="loader-meta-row">
+          <span id="loader-status-text" class="loader-status-text" data-i18n="app.stageCheckCache">Проверка локального кэша...</span>
+          <span id="loader-percent" class="loader-percent">4%</span>
+        </div>
+      </div>
+
+      <div id="loader-error-box" class="loader-error-box hidden">
+        <p id="loader-error-msg" class="loader-error-msg"></p>
+        <div class="loader-error-actions">
+          <button id="btn-loader-retry" class="btn-primary" data-i18n="app.retryBtn">Повторить</button>
+          <button id="btn-loader-offline" class="btn-secondary hidden" data-i18n="app.offlineBtn">Открыть сохранённый кэш</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <main id="app-workspace" class="app-workspace hidden">
+    <section class="telemetry-strip">
+      <div class="winprob-card">
+        <div class="winprob-header">
+          <div class="winprob-side blue">
+            <span class="team-dot blue"></span>
+            <span class="winprob-label" data-i18n="telemetry.blueWin">Синие</span>
+            <span id="blue-win-pct" class="winprob-value">50.00%</span>
+          </div>
+          <div id="hover-preview-pill" class="hover-preview-pill hidden"></div>
+          <div class="winprob-side red">
+            <span id="red-win-pct" class="winprob-value">50.00%</span>
+            <span class="winprob-label" data-i18n="telemetry.redWin">Красные</span>
+            <span class="team-dot red"></span>
+          </div>
+        </div>
+        <div class="winprob-track">
+          <div id="blue-win-fill" class="winprob-fill blue" style="width: 50%;"></div>
+          <div id="winprob-ghost" class="winprob-ghost hidden"></div>
+          <div class="winprob-midline"></div>
+        </div>
+        <div class="damage-compare-row">
+          <div id="blue-dmg-wrap" class="dmg-team-wrap dmg-empty">
+            <div class="dmg-bar-track">
+              <div id="blue-dmg-ad" class="dmg-seg ad" style="width: 0%;"></div>
+              <div id="blue-dmg-ap" class="dmg-seg ap" style="width: 0%;"></div>
+              <div id="blue-dmg-true" class="dmg-seg true" style="width: 0%;"></div>
+            </div>
+            <div class="dmg-legend-row">
+              <span id="blue-dmg-text" class="dmg-text"></span>
+              <span id="blue-dmg-warn" class="dmg-warn-chip hidden"></span>
+            </div>
+          </div>
+          <div id="red-dmg-wrap" class="dmg-team-wrap right dmg-empty">
+            <div class="dmg-bar-track">
+              <div id="red-dmg-ad" class="dmg-seg ad" style="width: 0%;"></div>
+              <div id="red-dmg-ap" class="dmg-seg ap" style="width: 0%;"></div>
+              <div id="red-dmg-true" class="dmg-seg true" style="width: 0%;"></div>
+            </div>
+            <div class="dmg-legend-row right">
+              <span id="red-dmg-warn" class="dmg-warn-chip hidden"></span>
+              <span id="red-dmg-text" class="dmg-text"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="fearless-bar" class="fearless-bar hidden">
+      <div class="fearless-bar-left">
+        <span class="fearless-game-badge" id="fearless-game-badge">Fearless · Карта 1</span>
+        <span class="fearless-used-label" id="fearless-used-count">Использовано: 0</span>
+      </div>
+      <div id="fearless-used-strip" class="fearless-used-strip"></div>
+      <div class="fearless-bar-actions">
+        <button id="btn-fearless-lock-game" type="button" class="fearless-action-btn primary" data-i18n-tooltip="fearless.lockTooltip" data-i18n="fearless.lockGame">Зафиксировать карту →</button>
+        <button id="btn-fearless-reset" type="button" class="fearless-action-btn" data-i18n-tooltip="fearless.resetTooltip" data-i18n="fearless.resetSeries">Сбросить серию</button>
+      </div>
+    </section>
+
+    <section class="draft-grid">
+      <aside class="team-column blue-column">
+        <button type="button" class="team-col-header team-col-switch" data-switch-side="blue" data-i18n-tooltip="teams.switchSideTip" data-tooltip-hotkey="Tab">
+          <span class="team-dot blue"></span>
+          <h2 class="team-col-title" data-i18n="teams.blueTitle">Синяя сторона</h2>
+        </button>
+        <div class="bans-section">
+          <span class="bans-label" data-i18n="teams.bans">Баны</span>
+          <div id="blue-bans" class="bans-row"></div>
+        </div>
+        <div id="blue-picks" class="picks-list"></div>
+      </aside>
+
+      <section class="center-panel">
+        <div class="center-top-bar">
+          <div class="view-tabs" role="tablist">
+            <button class="view-tab-btn active" data-view="picks" data-i18n="tabs.picks">Рекомендации</button>
+            <button class="view-tab-btn" data-view="bans" data-i18n="tabs.bans">Баны</button>
+            <button class="view-tab-btn" data-view="analysis" data-i18n="tabs.analysis">Анализ состава</button>
+            <button class="view-tab-btn" data-view="pool">
+              <span data-i18n="tabs.pool">Мой пул</span>
+              <span id="pool-tab-count" class="tab-count-badge hidden">0</span>
+            </button>
+          </div>
+          <div id="active-target-pill" class="active-target-pill blue">
+            <span class="team-dot blue"></span>
+            <span id="active-target-text">—</span>
+          </div>
+        </div>
+
+        <div id="picker-toolbar" class="picker-toolbar">
+          <div class="search-wrap" data-i18n-tooltip="controls.quickSearch" data-tooltip-hotkey="Ctrl + F">
+            <svg class="search-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input id="champ-search" type="text" class="search-input" autocomplete="off" spellcheck="false" data-i18n-placeholder="controls.searchPlaceholder" placeholder="Поиск чемпиона">
+            <button id="btn-clear-search" type="button" class="search-clear-btn hidden" data-i18n-tooltip="controls.clearSearch" data-tooltip-hotkey="Esc" data-i18n-aria="controls.clearSearch">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+            </button>
+          </div>
+
+          <div id="role-filter-group" class="role-filter-group">
+            <button class="role-chip" data-lane="all" data-i18n="lanes.all" data-i18n-tooltip="controls.allLanesTip" data-tooltip-hotkey="0">Все</button>
+            <button class="role-chip active" data-lane="top" data-i18n="lanes.top" data-i18n-tooltip="lanes.top" data-tooltip-hotkey="1">Топ</button>
+            <button class="role-chip" data-lane="jungle" data-i18n="lanes.jungle" data-i18n-tooltip="lanes.jungle" data-tooltip-hotkey="2">Лес</button>
+            <button class="role-chip" data-lane="middle" data-i18n="lanes.middle" data-i18n-tooltip="lanes.middle" data-tooltip-hotkey="3">Мид</button>
+            <button class="role-chip" data-lane="bottom" data-i18n="lanes.bottom" data-i18n-tooltip="lanes.bottom" data-tooltip-hotkey="4">Бот</button>
+            <button class="role-chip" data-lane="support" data-i18n="lanes.support" data-i18n-tooltip="lanes.support" data-tooltip-hotkey="5">Сап</button>
+          </div>
+
+          <div id="ban-role-filter-group" class="role-filter-group hidden">
+            <button class="role-chip active" data-ban-lane="all" data-i18n="lanes.all">Все</button>
+            <button class="role-chip" data-ban-lane="top" data-i18n="lanes.top">Топ</button>
+            <button class="role-chip" data-ban-lane="jungle" data-i18n="lanes.jungle">Лес</button>
+            <button class="role-chip" data-ban-lane="middle" data-i18n="lanes.middle">Мид</button>
+            <button class="role-chip" data-ban-lane="bottom" data-i18n="lanes.bottom">Бот</button>
+            <button class="role-chip" data-ban-lane="support" data-i18n="lanes.support">Сап</button>
+          </div>
+
+          <button id="btn-pool-filter" class="pool-filter-btn" data-i18n-tooltip="controls.myPoolTooltip">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+            </svg>
+            <span data-i18n="controls.myPool">Мой пул</span>
+          </button>
+
+          <div id="rec-filters-dropdown" class="custom-dropdown filter-popover-dropdown">
+            <button type="button" class="dropdown-trigger filter-trigger-btn icon-compact-trigger" id="rec-filters-trigger" data-i18n-tooltip="controls.filtersTooltip" data-i18n-aria="controls.filters">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="4" y1="21" x2="4" y2="14"></line>
+                <line x1="4" y1="10" x2="4" y2="3"></line>
+                <line x1="12" y1="21" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12" y2="3"></line>
+                <line x1="20" y1="21" x2="20" y2="16"></line>
+                <line x1="20" y1="12" x2="20" y2="3"></line>
+                <line x1="1" y1="14" x2="7" y2="14"></line>
+                <line x1="9" y1="8" x2="15" y2="8"></line>
+                <line x1="17" y1="16" x2="23" y2="16"></line>
+              </svg>
+              <span id="rec-filters-badge" class="filter-count-badge is-zero">0</span>
+            </button>
+            <div class="dropdown-menu filter-popover-menu" id="rec-filters-menu">
+              <div class="filter-popover-title" data-i18n="controls.filtersTitle">Фильтры рекомендаций</div>
+              <label class="filter-toggle-row">
+                <div class="filter-toggle-info">
+                  <span class="filter-toggle-label" data-i18n="controls.pickOrderLabel">Учитывать порядок пика</span>
+                  <span class="filter-toggle-sub" data-i18n="controls.pickOrderSub">Индекс безопасности блайнд-пика и флексов</span>
+                </div>
+                <span class="toggle-switch compact">
+                  <input type="checkbox" id="filter-toggle-pick-order">
+                  <span class="toggle-slider"></span>
+                </span>
+              </label>
+              <label class="filter-toggle-row">
+                <div class="filter-toggle-info">
+                  <span class="filter-toggle-label" data-i18n="controls.flexOnlyLabel">Только флекс-пики</span>
+                  <span class="filter-toggle-sub" data-i18n="controls.flexOnlySub">Чемпионы на 2+ роли, скрывающие расстановку по линиям</span>
+                </div>
+                <span class="toggle-switch compact">
+                  <input type="checkbox" id="filter-toggle-flex-only">
+                  <span class="toggle-slider"></span>
+                </span>
+              </label>
+              <label class="filter-toggle-row">
+                <div class="filter-toggle-info">
+                  <span class="filter-toggle-label" data-i18n="settings.offMetaLabel">Показывать off-meta пики</span>
+                  <span class="filter-toggle-sub" data-i18n="controls.offMetaShortSub">Редкие и непрофильные чемпионы</span>
+                </div>
+                <span class="toggle-switch compact">
+                  <input type="checkbox" id="filter-toggle-off-meta">
+                  <span class="toggle-slider"></span>
+                </span>
+              </label>
+              <div class="filter-popover-divider"></div>
+              <label class="filter-toggle-row">
+                <div class="filter-toggle-info">
+                  <span class="filter-toggle-label" data-i18n="controls.detailedStatsLabel">Подробная статистика</span>
+                  <span class="filter-toggle-sub" data-i18n="controls.detailedStatsSub">WR, PR, число игр и теги причин в карточках</span>
+                </div>
+                <span class="toggle-switch compact">
+                  <input type="checkbox" id="filter-toggle-detailed-stats">
+                  <span class="toggle-slider"></span>
+                </span>
+              </label>
+            </div>
+          </div>
+
+          <div id="sort-dropdown" class="custom-dropdown">
+            <button type="button" class="dropdown-trigger icon-compact-trigger sort-icon-trigger" id="sort-dropdown-trigger" data-i18n-aria="controls.sortScore">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m3 16 4 4 4-4"></path>
+                <path d="M7 20V4"></path>
+                <path d="m21 8-4-4-4 4"></path>
+                <path d="M17 4v16"></path>
+              </svg>
+            </button>
+            <div class="dropdown-menu" id="sort-dropdown-menu">
+              <button type="button" class="dropdown-option active" data-value="score" data-i18n="controls.sortScore">По счёту 0–100</button>
+              <button type="button" class="dropdown-option" data-value="tier" data-i18n="controls.sortTier">По тиру</button>
+              <button type="button" class="dropdown-option" data-value="wr" data-i18n="controls.sortWr">По винрейту</button>
+              <button type="button" class="dropdown-option" data-value="pr" data-i18n="controls.sortPr">По пикрейту</button>
+              <button type="button" class="dropdown-option" data-value="impact" data-i18n="controls.sortImpact">По влиянию на % победы</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="view-picks" class="center-scroll-pane">
+          <div id="recommendations-list" class="rec-list"></div>
+        </div>
+
+        <div id="view-bans" class="center-scroll-pane hidden">
+          <div id="bans-rec-list" class="rec-list"></div>
+        </div>
+
+        <div id="view-analysis" class="center-scroll-pane hidden">
+          <div id="analysis-content" class="analysis-content"></div>
+        </div>
+
+        <div id="view-pool" class="center-scroll-pane hidden">
+          <div id="pool-content" class="pool-content"></div>
+        </div>
+      </section>
+
+      <aside class="team-column red-column">
+        <button type="button" class="team-col-header right team-col-switch" data-switch-side="red" data-i18n-tooltip="teams.switchSideTip" data-tooltip-hotkey="Tab">
+          <h2 class="team-col-title" data-i18n="teams.redTitle">Красная сторона</h2>
+          <span class="team-dot red"></span>
+        </button>
+        <div class="bans-section">
+          <span class="bans-label" data-i18n="teams.bans">Баны</span>
+          <div id="red-bans" class="bans-row"></div>
+        </div>
+        <div id="red-picks" class="picks-list"></div>
+      </aside>
+    </section>
+  </main>
+
+  <div id="modal-settings" class="overlay-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="overlay-container modal-settings-container">
+      <div class="overlay-header">
+        <h2 class="overlay-title" data-i18n="settings.title">Настройки</h2>
+        <button id="btn-close-settings" class="btn-close-overlay" data-i18n-tooltip="titlebar.close" data-tooltip-hotkey="Esc" data-i18n-aria="titlebar.close">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+        </button>
+      </div>
+
+      <div class="settings-tabs-bar">
+        <button class="settings-tab-btn active" data-tab="tab-general" data-i18n="settings.tabGeneral">Настройки</button>
+        <button class="settings-tab-btn" data-tab="tab-about" data-i18n="settings.tabAbout">О программе</button>
+      </div>
+
+      <div class="overlay-body">
+        <div id="tab-general" class="tab-pane active">
+          <div class="settings-section">
+            <h3 class="settings-section-title" data-i18n="settings.appearanceSection">Внешний вид</h3>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <div class="setting-label" data-i18n="settings.languageLabel">Язык интерфейса</div>
+                <div class="setting-subtext" data-i18n="settings.languageSub">Язык меню, названий чемпионов и подсказок</div>
+              </div>
+              <div class="theme-mode-segmented" id="lang-switcher">
+                <button type="button" class="mode-seg-btn active" data-lang-val="ru" data-i18n-tooltip="settings.langRuTooltip">
+                  <span data-i18n="settings.langRu">Русский</span>
+                </button>
+                <button type="button" class="mode-seg-btn" data-lang-val="en" data-i18n-tooltip="settings.langEnTooltip">
+                  <span data-i18n="settings.langEn">English</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <div class="setting-label" data-i18n="settings.themeLabel">Цветовая тема</div>
+                <div class="setting-subtext" data-i18n="settings.themeSub">Палитра интерфейса приложения</div>
+              </div>
+              <div id="theme-preset-dropdown" class="custom-dropdown compact">
+                <button type="button" class="dropdown-trigger" id="theme-preset-trigger">
+                  <span id="theme-preset-label" data-i18n="settings.themeMonochrome">Монохром</span>
+                  <svg class="dropdown-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </button>
+                <div class="dropdown-menu" id="theme-preset-menu">
+                  <button type="button" class="dropdown-option active" data-value="monochrome" data-i18n="settings.themeMonochrome">Монохром</button>
+                  <button type="button" class="dropdown-option" data-value="purple" data-i18n="settings.themePurple">Фиолетовая</button>
+                  <button type="button" class="dropdown-option" data-value="oled" data-i18n="settings.themeOled">Контрастная (OLED)</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <div class="setting-label" data-i18n="settings.modeLabel">Режим оформления</div>
+                <div class="setting-subtext" data-i18n="settings.modeSub">Тёмный, светлый или системный (как в Windows)</div>
+              </div>
+              <div class="theme-mode-segmented" id="theme-mode-switcher">
+                <button type="button" class="mode-seg-btn active" data-mode-val="dark" data-i18n-tooltip="settings.modeDarkTooltip">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
+                  </svg>
+                  <span data-i18n="settings.modeDark">Тёмная</span>
+                </button>
+                <button type="button" class="mode-seg-btn" data-mode-val="light" data-i18n-tooltip="settings.modeLightTooltip">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="4" />
+                    <path d="M12 2v2" /><path d="M12 20v2" />
+                    <path d="m4.93 4.93 1.41 1.41" /><path d="m17.66 17.66 1.41 1.41" />
+                    <path d="M2 12h2" /><path d="M20 12h2" />
+                    <path d="m6.34 17.66-1.41 1.41" /><path d="m19.07 4.93-1.41 1.41" />
+                  </svg>
+                  <span data-i18n="settings.modeLight">Светлая</span>
+                </button>
+                <button type="button" class="mode-seg-btn" data-mode-val="system" data-i18n-tooltip="settings.modeSystemTooltip">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect width="20" height="14" x="2" y="3" rx="2" />
+                    <line x1="8" x2="16" y1="21" y2="21" />
+                    <line x1="12" x2="12" y1="17" y2="21" />
+                  </svg>
+                  <span data-i18n="settings.modeSystem">Авто</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <h3 class="settings-section-title" data-i18n="settings.analysisSection">Анализ и рекомендации</h3>
+            <div class="setting-row">
+              <div class="setting-info">
+                <div class="setting-label" data-i18n="settings.defaultRankLabel">Ранг по умолчанию</div>
+                <div class="setting-subtext" data-i18n="settings.defaultRankSub">Какая выборка LoLalytics открывается при запуске</div>
+              </div>
+              <div id="default-rank-dropdown" class="custom-dropdown compact">
+                <button type="button" class="dropdown-trigger" id="default-rank-trigger">
+                  <span id="default-rank-label">Emerald+</span>
+                  <svg class="dropdown-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </button>
+                <div class="dropdown-menu" id="default-rank-menu">
+                  <button type="button" class="dropdown-option" data-value="gold_plus">Gold+</button>
+                  <button type="button" class="dropdown-option active" data-value="emerald_plus">Emerald+</button>
+                  <button type="button" class="dropdown-option" data-value="master_plus">Master+</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <div class="setting-label" data-i18n="settings.buildSiteLabel">Сайт для билдов и рун</div>
+                <div class="setting-subtext" data-i18n="settings.buildSiteSub">Открывается по кнопке билда у выбранных и рекомендованных чемпионов</div>
+              </div>
+              <div id="build-site-dropdown" class="custom-dropdown compact">
+                <button type="button" class="dropdown-trigger" id="build-site-trigger">
+                  <span id="build-site-label">LoLalytics</span>
+                  <svg class="dropdown-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </button>
+                <div class="dropdown-menu" id="build-site-menu">
+                  <button type="button" class="dropdown-option active" data-value="lolalytics">LoLalytics</button>
+                  <button type="button" class="dropdown-option" data-value="opgg">OP.GG</button>
+                  <button type="button" class="dropdown-option" data-value="dpmlol">DPM.LOL</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <div class="setting-label" data-i18n="controls.pickOrderLabel">Учитывать порядок пика</div>
+                <div class="setting-subtext" data-i18n="controls.pickOrderSub">Индекс безопасности блайнд-пика и флексов</div>
+              </div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="toggle-pick-order">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <div class="setting-label" data-i18n="settings.poolBonusLabel">Бонус для моего пула</div>
+                <div class="setting-subtext" data-i18n="settings.poolBonusSub">Слегка повышать приоритет отмеченных ★ чемпионов в рейтинге</div>
+              </div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="toggle-pool-bonus" checked>
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <div class="setting-label" data-i18n="settings.offMetaLabel">Показывать off-meta пики</div>
+                <div class="setting-subtext" data-i18n="settings.offMetaSub">Отображать редких и непрофильных чемпионов в конце списка</div>
+              </div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="toggle-off-meta">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <div class="setting-label" data-i18n="settings.detailedStatsLabel">Подробная статистика в карточках</div>
+                <div class="setting-subtext" data-i18n="settings.detailedStatsSub">Показывать WR, PR, число игр и теги причин выбора в списках пиков и банов</div>
+              </div>
+              <label class="toggle-switch">
+                <input type="checkbox" id="toggle-detailed-stats">
+                <span class="toggle-slider"></span>
+              </label>
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <h3 class="settings-section-title" data-i18n="settings.cacheSection">База статистики</h3>
+            <div class="setting-row">
+              <div class="setting-info">
+                <div class="setting-label" data-i18n="settings.cacheStatusLabel">Локальный кэш снапшота</div>
+                <div id="settings-cache-meta" class="setting-subtext">—</div>
+              </div>
+              <button id="btn-force-refresh" class="btn-secondary" data-i18n="settings.refreshCacheBtn">Проверить обновления</button>
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <h3 class="settings-section-title" data-i18n="settings.resetSection">Сброс параметров</h3>
+            <div class="setting-row">
+              <div class="setting-info">
+                <div class="setting-label" data-i18n="settings.resetLabel">Настройки по умолчанию</div>
+                <div class="setting-subtext" data-i18n="settings.resetSub">Сбросит фильтры анализа и список избранных чемпионов</div>
+              </div>
+              <button id="btn-reset-settings" class="btn-reset-action">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+                  <path d="M3 3v5h5"></path>
+                </svg>
+                <span data-i18n="settings.resetBtn">Сбросить</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="tab-about" class="tab-pane">
+          <div class="about-hero">
+            <div class="about-brand-row">
+              <img src="assets/icon.ico" class="about-icon" alt="" />
+              <div class="about-title">Foidy Drafter <span class="version-tag">v1.0.0</span></div>
+            </div>
+            <div class="about-desc" data-i18n="settings.aboutDesc">
+              Настольный симулятор и анализатор драфтов League of Legends. Статистика автоматически обновляется с сервера и сохраняется в локальный кэш для работы без интернета. Не подключается к клиенту игры.
+            </div>
+          </div>
+
+          <div class="about-links">
+            <a href="#" class="foidy-link" data-url="https://foidytech.vercel.app" data-i18n="settings.siteLink">Официальный сайт</a>
+            <span>•</span>
+            <a href="#" class="foidy-link" data-url="https://telegram.me/+9cPwSK-KIUIyODky" data-i18n="settings.tgLink">Telegram</a>
+          </div>
+
+          <div class="disclaimer-banner">
+            <div class="disclaimer-icon-wrap">
+              <svg class="disclaimer-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z" />
+                <line x1="12" y1="9" x2="12" y2="13" />
+                <line x1="12" y1="17" x2="12.01" y2="17" />
+              </svg>
+            </div>
+            <div class="disclaimer-content">
+              <div class="disclaimer-title" data-i18n="settings.disclaimerTitle">Правовая информация</div>
+              <div class="disclaimer-text" data-i18n="settings.disclaimerText">
+                Foidy Drafter является независимым проектом Foidy Technologies, не одобрено Riot Games и не отражает взгляды или мнения Riot Games либо кого-либо, официально причастного к созданию или управлению League of Legends. League of Legends и Riot Games являются товарными знаками или зарегистрированными товарными знаками Riot Games, Inc.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="modal-confirm" class="overlay-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="overlay-container modal-confirm-container">
+      <div class="overlay-header">
+        <h2 class="overlay-title" data-i18n="confirm.title">Сброс настроек</h2>
+        <button id="btn-close-confirm" class="btn-close-overlay" data-i18n-tooltip="titlebar.close" data-tooltip-hotkey="Esc" data-i18n-aria="titlebar.close">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
+      </div>
+      <div class="overlay-body confirm-body">
+        <div class="confirm-content">
+          <div class="confirm-icon-box">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+            </svg>
+          </div>
+          <div class="confirm-text-group">
+            <p class="confirm-message" data-i18n="confirm.question">Сбросить настройки по умолчанию?</p>
+          </div>
+        </div>
+      </div>
+      <div class="overlay-footer confirm-footer">
+        <button id="btn-confirm-cancel" class="btn-cancel-action" data-i18n="confirm.cancel">Отмена</button>
+        <button id="btn-confirm-ok" class="btn-confirm-ok" data-i18n="confirm.ok">Сбросить</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="mandatory-update-overlay" class="mandatory-update-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="update-gate-title">
+    <div class="update-gate-topbar" data-tauri-drag-region>
+      <div class="titlebar-drag-spacer" data-tauri-drag-region></div>
+      <div class="window-controls no-drag">
+        <button id="btn-upd-win-min" type="button" class="win-btn win-btn-minimize" data-i18n-tooltip="titlebar.minimize" data-i18n-aria="titlebar.minimize">
+          <svg width="10" height="10" viewBox="0 0 10 10"><path d="M0.5,5.5 L9.5,5.5" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
+        </button>
+        <button id="btn-upd-win-close" type="button" class="win-btn win-btn-close" data-i18n-tooltip="titlebar.close" data-i18n-aria="titlebar.close">
+          <svg width="10" height="10" viewBox="0 0 10 10"><path d="M1.2,1.2 L8.8,8.8 M8.8,1.2 L1.2,8.8" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" /></svg>
+        </button>
+      </div>
+    </div>
+
+    <div class="update-gate-center">
+      <div class="update-gate-card">
+        <div class="update-gate-icon-wrap">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="7 10 12 15 17 10"></polyline>
+            <line x1="12" y1="15" x2="12" y2="3"></line>
+          </svg>
+        </div>
+
+        <span class="update-gate-badge" data-i18n="update.badge">Обязательное обновление</span>
+        <h2 id="update-gate-title" class="update-gate-title" data-i18n="update.title">Доступна новая версия</h2>
+
+        <div class="update-version-row">
+          <span id="update-cur-ver" class="update-ver-pill current">v1.0.0</span>
+          <svg class="update-ver-arrow" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+            <polyline points="12 5 19 12 12 19"></polyline>
+          </svg>
+          <span id="update-new-ver" class="update-ver-pill latest">v1.0.1</span>
+        </div>
+
+        <p class="update-gate-desc" data-i18n="update.desc">
+          Чтобы продолжить работу с Foidy Drafter, установите актуальную версию. Приложение обновится и перезапустится автоматически.
+        </p>
+
+        <div id="update-notes-box" class="update-notes-box hidden">
+          <div class="update-notes-title" data-i18n="update.notesTitle">Что нового</div>
+          <div id="update-notes-content" class="update-notes-content"></div>
+        </div>
+
+        <div id="update-progress-wrap" class="update-progress-wrap hidden">
+          <div class="update-progress-meta">
+            <span id="update-progress-stage">Скачивание обновления...</span>
+            <span id="update-progress-stats" class="update-progress-stats">0%</span>
+          </div>
+          <div class="update-progress-track">
+            <div id="update-progress-fill" class="update-progress-fill" style="width: 0%;"></div>
+          </div>
+        </div>
+
+        <div id="update-error-box" class="update-error-box hidden"></div>
+
+        <div class="update-gate-actions">
+          <button id="btn-start-mandatory-update" type="button" class="update-primary-btn">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="7 10 12 15 17 10"></polyline>
+              <line x1="12" y1="15" x2="12" y2="3"></line>
+            </svg>
+            <span id="btn-start-update-text" data-i18n="update.updateBtn">Обновить и перезапустить</span>
+          </button>
+          <a id="update-github-link" href="#" class="foidy-link update-gh-link" data-i18n="update.githubLink">Открыть релиз на GitHub</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="drag-ghost" class="drag-ghost hidden" aria-hidden="true"></div>
+
+  <div id="dropdown-portal" class="dropdown-portal"></div>
+
+  <div id="toast-shelf" class="toast-shelf" aria-live="polite"></div>
+
+  <div id="rich-tooltip" class="rich-tooltip hidden" aria-hidden="true">
+    <span class="tooltip-text"></span>
+    <kbd class="tooltip-kbd hidden"></kbd>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
